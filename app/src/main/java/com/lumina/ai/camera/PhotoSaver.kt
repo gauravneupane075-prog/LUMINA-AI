@@ -5,6 +5,7 @@ import android.content.Context
 import android.media.MediaScannerConnection
 import android.os.Build
 import android.os.Environment
+import android.os.StatFs
 import android.provider.MediaStore
 import androidx.camera.core.ImageCapture
 import java.io.File
@@ -41,6 +42,11 @@ object PhotoSaver {
             ImageCapture.OutputFileOptions.Builder(File(dir, "$name.jpg")).build()
         }
     }
+
+    /** True if at least 50 MB is free, so a photo save does not fail halfway. */
+    fun hasEnoughSpace(): Boolean = try {
+        StatFs(Environment.getExternalStorageDirectory().path).availableBytes > 50L * 1024 * 1024
+    } catch (_: Exception) { true }
 
     /** Older Android needs a manual gallery refresh after saving to a plain file. */
     fun scanIfNeeded(context: Context, path: String?) {

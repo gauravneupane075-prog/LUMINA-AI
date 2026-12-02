@@ -23,6 +23,8 @@ Versions (older, known-compatible): AGP 8.7.3, Gradle 8.9, Kotlin 2.0.21, Camera
 | Permission screen, preview, capture to Pictures/LuminaAI | Implemented (not built) |
 | Rear/front flip, tap-to-focus, flash, zoom (only if supported) | Implemented (not built) |
 | Camera diagnostics (Info button) | Implemented (not built) |
+| App icon, storage check before saving | Implemented (not built) |
+| Live lighting estimate + AI AUTO badge (status only, changes no camera setting) | Implemented (not built) |
 | Object detection + overlay boxes | Not started |
 | SceneAnalysisEngine / SceneDecision / AI AUTO badge | Not started |
 | Scene classifier (offline model) | Not started |

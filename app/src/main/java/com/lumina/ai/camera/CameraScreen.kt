@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.FocusMeteringAction
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
@@ -45,6 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
@@ -81,6 +83,9 @@ fun CameraScreen() {
     var capturing by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var diagnostics by remember { mutableStateOf<String?>(null) }
+    var lighting by remember { mutableStateOf(Lighting.UNKNOWN) }
+    var analysisActive by remember { mutableStateOf(false) }
+    val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
     var focusPoint by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
 
     LaunchedEffect(Unit) {
@@ -99,8 +104,24 @@ fun CameraScreen() {
             val preview = Preview.Builder().build().also {
                 it.setSurfaceProvider(previewView.surfaceProvider)
             }
+            val analysis = ImageAnalysis.Builder()
+                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .build().also { a ->
+                    a.setAnalyzer(analysisExecutor, LuminanceAnalyzer { l ->
+                        ContextCompat.getMainExecutor(context).execute { lighting = l }
+                    })
+                }
             p.unbindAll()
-            val cam = p.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture)
+            // Try preview + photo + AI analysis; if this phone cannot do all three, drop the analysis.
+            val cam = try {
+                analysisActive = true
+                p.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture, analysis)
+            } catch (e: Exception) {
+                analysisActive = false
+                lighting = Lighting.UNKNOWN
+                p.unbindAll()
+                p.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture)
+            }
             camera = cam
             hasFlash = cam.cameraInfo.hasFlashUnit()
             if (!hasFlash) flashOn = false
@@ -122,7 +143,10 @@ fun CameraScreen() {
 
     // Release the camera when this screen leaves composition.
     DisposableEffect(provider) {
-        onDispose { provider?.unbindAll() }
+        onDispose {
+            provider?.unbindAll()
+            analysisExecutor.shutdown()
+        }
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -175,6 +199,16 @@ fun CameraScreen() {
             }
         }
 
+        Text(
+            if (analysisActive) "AI AUTO · ${lighting.label}" else "Basic mode (AI analysis unavailable)",
+            color = Color.White,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 64.dp)
+                .background(Color(0x88000000), CircleShape)
+                .padding(horizontal = 14.dp, vertical = 6.dp)
+        )
+
         message?.let {
             Text(
                 it,
@@ -215,6 +249,10 @@ fun CameraScreen() {
                         .pointerInput(capturing, camera) {
                             detectTapGestures {
                                 if (capturing || camera == null) return@detectTapGestures
+                                if (!PhotoSaver.hasEnoughSpace()) {
+                                    message = "Not enough free storage (need 50 MB)."
+                                    return@detectTapGestures
+                                }
                                 capturing = true
                                 imageCapture.takePicture(
                                     PhotoSaver.outputOptions(context),
