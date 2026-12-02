@@ -30,7 +30,7 @@ Versions (older, known-compatible): AGP 8.7.3, Gradle 8.9, Kotlin 2.0.21, Camera
 | Scene classifier (offline model) | Not started |
 | Manufacturer extensions (HDR/Night/Bokeh/Face Retouch, only if supported) | Not started |
 | Photo enhancement pipeline + before/after | Not started |
-| Video recording (CameraX Recorder, audio, quality fallback) | Not started |
+| Video recording (CameraX Recorder, 1080p preferred with auto fallback, audio asked only when recording starts, torch, timer, Photo/Video selector) | Implemented (not built) |
 | Cinematic looks (LUT/Media3 Transformer graded copy) | Not started |
 | DeviceCapabilityProfile (F22/M20 runtime profile) | Not started |
 | Gallery and editor | Not started |
